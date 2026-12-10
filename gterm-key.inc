@@ -1,3 +1,5 @@
+{ Scroll the display, if need be, so that the cursor is on screen.  Used
+  after undo/redo, which can move the cursor a long way. }
 procedure ShowCursor;
 var
   I, N : SizeInt;
@@ -16,9 +18,9 @@ end;
 procedure DoUndo;
 begin
   if Document.Undo (Cursor) then begin
-    BlockClear;
+    BlockClear;   // the marks may now point at text that is gone
     Scr.Repaginate (Document);
-    ShowCursor
+    ShowCursor;
   end else
     MessageString := 'Nothing to undo';
 end;
@@ -28,7 +30,7 @@ begin
   if Document.Redo (Cursor) then begin
     BlockClear;
     Scr.Repaginate (Document);
-    ShowCursor
+    ShowCursor;
   end else
     MessageString := 'Nothing to redo';
 end;
@@ -506,7 +508,6 @@ var
   K : TKeyEvent;
   C : char;
   ShiftState : byte;
-  SavedX,
   SavedY : integer;
   s : string;
 begin
@@ -581,26 +582,16 @@ begin
       CursorMoveRightOne;
     kbdDown:
       begin
-        SavedX := CursorX;
         SavedY := CursorY;
         CursorMoveDownOne;
-        if (Scr.Line [TopLine + CursorY].IsParagraphBreak) then begin
-          CursorX := SavedX;
-          CursorMoveDownOne;
-        end;
         if ((ShiftState and kbShift) > 0) then begin
           TopLine := TopLine + abs (CursorY - SavedY);
         end;
       end;
     kbdUp:
       begin
-        SavedX := CursorX;
         SavedY := CursorY;
         CursorMoveUpOne;
-        if (Scr.Line [TopLine + CursorY].IsParagraphBreak) then begin
-          CursorX := SavedX;
-          CursorMoveUpOne;
-        end;
         if ((ShiftState and kbShift) > 0) then begin
           TopLine := TopLine - abs (CursorY - SavedY);
         end;

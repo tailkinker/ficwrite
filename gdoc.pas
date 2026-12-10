@@ -20,13 +20,13 @@ type
   pEdit = ^tEdit;
   tEdit = record
     Kind  : tEditKind;
-    At    : TCursor;     { where the text was inserted / removed }
-    After : TCursor;     { cursor once the edit has been (re)applied }
+    At    : tCursor;     { where the text was inserted / removed }
+    After : tCursor;     { cursor once the edit has been (re)applied }
     Text  : string;
     Group : SizeInt;     { records sharing a Group undo as one step }
   end;
 
-  tParagraph = class
+  TParagraph = class
   public
     Text: String;
     function TextWithCR : string;
@@ -34,13 +34,13 @@ type
     function Overwrite(const C: char; var Cursor: TCursor): Boolean;
     function DeleteChar(var Cursor: TCursor): Boolean;
     function DeleteChar(const Count: UInt32; var Cursor: TCursor): Boolean;
-    function Split(const Position: SizeInt; out Remainder: tParagraph): Boolean;  
+    function Split(const Position: SizeInt; out Remainder: TParagraph): Boolean;  
     function Search(var Cursor, BlockStart, BlockEnd: TCursor; const Term: string): Boolean;
     end;  
   
-  tDocument = class
+  TDocument = class
   private
-    FParagraphs: array of tParagraph;
+    FParagraphs: array of TParagraph;
     FParagraphCount: SizeInt;
     FDirty : boolean;
     FFilename : string;
@@ -60,20 +60,20 @@ type
     FSavePoint  : SizeInt;     { FHead value at the last save, -1 if lost }
 
     procedure Grow;
-    procedure RecordEdit(Kind: tEditKind; const At: TCursor; const S: string);
-    function  TryMerge(Kind: tEditKind; const At: TCursor; const S: string): Boolean;
+    procedure RecordEdit(Kind: tEditKind; const At: tCursor; const S: string);
+    function  TryMerge(Kind: tEditKind; const At: tCursor; const S: string): Boolean;
     procedure DropOldest;
     procedure EvictOldest(const ProtectGroup: SizeInt);
     procedure TrimBytes;
-    procedure RawInsert(const At: TCursor; const S: string);
-    procedure RawDelete(const At: TCursor; const S: string);
+    procedure RawInsert(const At: tCursor; const S: string);
+    procedure RawDelete(const At: tCursor; const S: string);
     function  RawDeleteParagraph(const aParagraph: SizeInt): Boolean;
-    function GetParagraph(const Index: SizeInt): tParagraph;
+    function GetParagraph(const Index: SizeInt): TParagraph;
     procedure SetFileName (aFilename : string);
   public
     property Dirty : boolean read FDirty;
     property ParagraphCount: SizeInt read FParagraphCount;
-    property Paragraph[Index: SizeInt]: tParagraph read GetParagraph;
+    property Paragraph[Index: SizeInt]: TParagraph read GetParagraph;
     property Filename : string read FFileName write SetFileName;
     constructor Create;
     destructor Destroy; override;
@@ -94,11 +94,11 @@ type
     procedure MarkDirty;
     function Search(var Cursor, BlockStart, BlockEnd: TCursor; const Term: string): Boolean;
     { The text between two cursors, with #13 between paragraphs. }
-    function ExtractRange(const StartCursor, EndCursor: TCursor): string;
+    function ExtractRange(const StartCursor, EndCursor: tCursor): string;
 
     { Undo / redo.  Both move Cursor to where the change happened. }
-    function Undo(var Cursor: TCursor): Boolean;
-    function Redo(var Cursor: TCursor): Boolean;
+    function Undo(var Cursor: tCursor): Boolean;
+    function Redo(var Cursor: tCursor): Boolean;
     function CanUndo: Boolean;
     function CanRedo: Boolean;
     { Everything recorded between BeginGroup and EndGroup undoes as one
@@ -120,7 +120,7 @@ uses
   SysUtils, StrUtils, doption;
 
 { Where the cursor ends up after S is inserted at At. }
-function CursorAfter(const At: TCursor; const S: string): TCursor;
+function CursorAfter(const At: tCursor; const S: string): tCursor;
 var
   I: SizeInt;
 begin
@@ -135,12 +135,12 @@ end;
 
 // === tParagraph =============================================================
 
-function tParagraph.TextWithCR : string;
+function TParagraph.TextWithCR : string;
 begin
   Result := Text + PARAGRAPH_MARKER;
 end;
 
-function tParagraph.Insert(const C: Char; var Cursor: TCursor): Boolean;
+function TParagraph.Insert(const C: Char; var Cursor: TCursor): Boolean;
 begin
   Result := False;
 
@@ -156,7 +156,7 @@ begin
 end;
 
 
-function tParagraph.Overwrite(const C: Char;
+function TParagraph.Overwrite(const C: Char;
   var Cursor: TCursor): Boolean;
 begin
   Result := False;
@@ -179,13 +179,13 @@ begin
 end;
 
 
-function tParagraph.DeleteChar(var Cursor: TCursor): Boolean;
+function TParagraph.DeleteChar(var Cursor: TCursor): Boolean;
 begin
   Result := DeleteChar(UInt32(1), Cursor);
 end;
 
 
-function tParagraph.DeleteChar(const Count: UInt32;
+function TParagraph.DeleteChar(const Count: UInt32;
   var Cursor: TCursor): Boolean;
 var
   ActualCount: UInt32;
@@ -221,7 +221,7 @@ begin
 end;
 
 
-function tParagraph.Split(const Position: SizeInt; out Remainder: tParagraph): Boolean;
+function TParagraph.Split(const Position: SizeInt; out Remainder: TParagraph): Boolean;
 begin
   Result := False;
   Remainder := nil;
@@ -233,7 +233,7 @@ begin
      (Position > Length(Text) + 1) then
     Exit;
 
-  Remainder := tParagraph.Create;
+  Remainder := TParagraph.Create;
 
   { Copy everything from Position onward. }
   Remainder.Text :=
@@ -245,7 +245,7 @@ begin
   Result := True;
 end;
 
-function tParagraph.Search(var Cursor, BlockStart, BlockEnd: TCursor; const Term: string): Boolean;
+function TParagraph.Search(var Cursor, BlockStart, BlockEnd: TCursor; const Term: string): Boolean;
 var
   P: SizeInt;
 begin
@@ -275,7 +275,7 @@ end;
 
 // === tDocument ==============================================================
 
-constructor tDocument.Create;
+constructor TDocument.Create;
 begin
   inherited Create;
   SetLength(FParagraphs, 1);
@@ -294,7 +294,7 @@ begin
   FSavePoint := 0;
 end;
 
-destructor tDocument.Destroy;
+destructor TDocument.Destroy;
 var
   index : SizeInt;
 begin
@@ -304,12 +304,12 @@ begin
   inherited Destroy;
 end;
 
-procedure tDocument.SetFileName (aFilename : string);
+procedure TDocument.SetFileName (aFilename : string);
 begin
   FFilename := aFilename;
 end;
 
-function tDocument.GetParagraph(const Index: SizeInt): tParagraph;
+function TDocument.GetParagraph(const Index: SizeInt): TParagraph;
 begin
   if (Index < 1) or (Index > FParagraphCount) then
     Result := nil
@@ -317,7 +317,7 @@ begin
     Result := FParagraphs[Index - 1];
 end;
 
-procedure tDocument.Grow;
+procedure TDocument.Grow;
 var
   NewCapacity: SizeInt;
 begin
@@ -330,7 +330,7 @@ begin
   FDirty := TRUE;
 end;
 
-function tDocument.ValidCursor(const Cursor: TCursor): Boolean;
+function TDocument.ValidCursor(const Cursor: TCursor): Boolean;
 begin
   Result := False;
   if (Cursor.Paragraph < 1) or
@@ -342,9 +342,9 @@ begin
     (Cursor.Position <= Length(FParagraphs[Cursor.Paragraph - 1].Text) + 1);
 end;
 
-function tDocument.Insert(const c: char; var Cursor: TCursor): Boolean;
+function TDocument.Insert(const c: char; var Cursor: TCursor): Boolean;
 var
-  At: TCursor;
+  At: tCursor;
 begin
   Result := False;
   if not ValidCursor(Cursor) then Exit;
@@ -356,11 +356,11 @@ begin
   end;
 end;
 
-function tDocument.Insert(const s: string; var Cursor: TCursor): Boolean;
+function TDocument.Insert(const s: string; var Cursor: TCursor): Boolean;
 var
   index : integer;
   Done  : integer;
-  At    : TCursor;
+  At    : tCursor;
 begin
   Result := False;
   if not ValidCursor(Cursor) then Exit;
@@ -378,9 +378,9 @@ begin
   end;
 end;
 
-function tDocument.Overwrite(const c: char; var Cursor: TCursor): Boolean;
+function TDocument.Overwrite(const c: char; var Cursor: TCursor): Boolean;
 var
-  At  : TCursor;
+  At  : tCursor;
   Old : string;
 begin
   Result := False;
@@ -402,9 +402,9 @@ begin
   end;
 end;
 
-function tDocument.DeleteChar(var Cursor: TCursor): Boolean;
+function TDocument.DeleteChar(var Cursor: TCursor): Boolean;
 var
-  At      : TCursor;
+  At      : tCursor;
   Removed : string;
 begin
   Result := False;
@@ -418,9 +418,9 @@ begin
   end;
 end;
 
-function tDocument.DeleteChar(const Count: UInt32; var Cursor: TCursor): Boolean;
+function TDocument.DeleteChar(const Count: UInt32; var Cursor: TCursor): Boolean;
 var
-  At      : TCursor;
+  At      : tCursor;
   Removed : string;
 begin
   Result := False;
@@ -435,12 +435,12 @@ begin
   end;
 end;
 
-function tDocument.ParagraphBreak(var Cursor: TCursor): Boolean;
+function TDocument.ParagraphBreak(var Cursor: TCursor): Boolean;
 var
-  NewParagraph: tParagraph;
+  NewParagraph: TParagraph;
   NewIndex: SizeInt;
   I: SizeInt;
-  At: TCursor;
+  At: tCursor;
 begin
   Result := False;
   if not ValidCursor(Cursor) then Exit;
@@ -509,7 +509,7 @@ end;
 { aParagraph is zero-based, as it always was. }
 function tDocument.DeleteParagraph(const aParagraph: SizeInt): Boolean;
 var
-  At: TCursor;
+  At: tCursor;
   S: string;
 begin
   Result := False;
@@ -536,11 +536,11 @@ begin
     RecordEdit(ekDelete, At, S);
 end;
 
-function tDocument.CombineWithNext(var Cursor: TCursor): Boolean;
+function TDocument.CombineWithNext(var Cursor: TCursor): Boolean;
 var
   Current: SizeInt;
   Next: SizeInt;
-  At: TCursor;
+  At: tCursor;
 begin
   Result := False;
 
@@ -568,7 +568,7 @@ begin
   RecordEdit(ekDelete, At, #13);
 end;
 
-function tDocument.DeleteRange(const StartCursor,
+function TDocument.DeleteRange(const StartCursor,
   EndCursor: TCursor): SizeInt;
 var
   StartParagraph: SizeInt;
@@ -668,7 +668,7 @@ begin
   RecordEdit(ekDelete, StartCursor, Removed);
 end;
 
-function tDocument.LoadFromFile(const aFileName: string): Boolean;
+function TDocument.LoadFromFile(const aFileName: string): Boolean;
 var
   F: File;
   FileSize: Int64;
@@ -678,35 +678,16 @@ var
   P: SizeInt;
   LineStart: SizeInt;
 
-  NewParagraphs: array of tParagraph;
+  NewParagraphs: array of TParagraph;
   NewCount: SizeInt;
   NewCapacity: SizeInt;
 
   I: SizeInt;
-  CurrentParagraph: tParagraph;
+  CurrentParagraph: TParagraph;
 
   Norm: String; 
   N: SizeInt;
 
-  { Single LFs inside a paragraph are just soft wraps in the file:
-    turn them into spaces. Stray LFs left at either end (from three or
-    more in a row) are discarded. }
-  function CleanText(const S: String): String;
-  var
-    First, Last, K: SizeInt;
-  begin
-    First := 1;
-    Last := Length(S);
-
-    while (First <= Last) and (S[First] = #10) do Inc(First);
-    while (Last >= First) and (S[Last] = #10) do Dec(Last);
-
-    Result := Copy(S, First, Last - First + 1);
-
-    for K := 1 to Length(Result) do
-      if Result[K] = #10 then Result[K] := ' ';
-  end;
-  
   procedure AddParagraph(const S: String);
   begin
     if NewCount = NewCapacity then begin
@@ -718,7 +699,7 @@ var
       SetLength(NewParagraphs, NewCapacity);
     end;
 
-    CurrentParagraph := tParagraph.Create;
+    CurrentParagraph := TParagraph.Create;
     CurrentParagraph.Text := S;
 
     NewParagraphs[NewCount] := CurrentParagraph;
@@ -794,25 +775,25 @@ begin
 
   SetLength(Norm, N);
 
-  { Split on a blank line (two consecutive LFs). }
+  { A LF ends a paragraph, so drop the LF that ends the last one. }
+  if (N > 0) and (Norm[N] = #10) then
+    SetLength(Norm, N - 1);
+
+  { Every LF starts a new paragraph.  Nothing is turned into white space,
+    and an empty line is an empty paragraph. }
   LineStart := 1;
-  P := 1;
 
-  while P < Length(Norm) do begin
-    if (Norm[P] = #10) and (Norm[P + 1] = #10) then begin
-      AddParagraph(CleanText(Copy(Norm, LineStart, P - LineStart)));
-      Inc(P, 2);
-      LineStart := P;
-    end
-    else
-      Inc(P);
-  end;
+  for P := 1 to Length(Norm) do
+    if Norm[P] = #10 then begin
+      AddParagraph(Copy(Norm, LineStart, P - LineStart));
+      LineStart := P + 1;
+    end;
 
-  { The text after the last separator is always a paragraph. This also
-    covers an empty file, so the "at least one paragraph" rule is
-    satisfied automatically. }
-  AddParagraph(CleanText(Copy(Norm, LineStart, MaxInt)));
-  
+  { The text after the last LF is always a paragraph.  This also covers an
+    empty file, so the "at least one paragraph" rule is satisfied
+    automatically. }
+  AddParagraph(Copy(Norm, LineStart, MaxInt));
+
   { Everything succeeded. Replace the existing document. }
   for I := 0 to FParagraphCount - 1 do
     FParagraphs[I].Free;
@@ -839,7 +820,7 @@ begin
   FFilename := aFilename;
 end;
 
-function tDocument.SaveToFile(const aFileName: string): Boolean;
+function TDocument.SaveToFile(const aFileName: string): Boolean;
 var
   F: File;
   I: SizeInt;
@@ -847,7 +828,7 @@ var
   LineEnding: String;
 begin
   Result := False;
-  LineEnding := #10#10;
+  LineEnding := #10;
 
   AssignFile(F, aFileName);
 
@@ -876,21 +857,19 @@ begin
       end;
     end;
 
-    { Separate paragraphs with a blank line (two LFs), but do not add
-      a final separator after the last paragraph. }
-    if I < FParagraphCount - 1 then begin
-      BlockWrite(
-        F,
-        LineEnding[1],
-        Length(LineEnding),
-        BytesWritten
-      );
+    { Every paragraph ends with a LF, the last one included, so that an
+      empty final paragraph survives a save and a load. }
+    BlockWrite(
+      F,
+      LineEnding[1],
+      Length(LineEnding),
+      BytesWritten
+    );
 
-      if BytesWritten <> Length(LineEnding) then begin
-        CloseFile(F);
-        {$I+}
-        Exit;
-      end;
+    if BytesWritten <> Length(LineEnding) then begin
+      CloseFile(F);
+      {$I+}
+      Exit;
     end;
   end;
 
@@ -928,7 +907,7 @@ begin
   FDirty := TRUE
 end;
 
-function tDocument.Search(var Cursor, BlockStart, BlockEnd: TCursor; const Term: string): Boolean;
+function TDocument.Search(var Cursor, BlockStart, BlockEnd: TCursor; const Term: string): Boolean;
 var
   P: SizeInt;
   SearchCursor: TCursor;
@@ -963,7 +942,7 @@ end;
 // === undo / redo ============================================================
 
 function tDocument.ExtractRange(const StartCursor,
-  EndCursor: TCursor): string;
+  EndCursor: tCursor): string;
 var
   P, Lo, Hi, Total, Offset: SizeInt;
 
@@ -1015,9 +994,9 @@ end;
 
 { Raw insert: puts S in at At, #13 being a paragraph break.  Whole
   segments go in at once, so restoring a large deletion is not quadratic. }
-procedure tDocument.RawInsert(const At: TCursor; const S: string);
+procedure tDocument.RawInsert(const At: tCursor; const S: string);
 var
-  C: TCursor;
+  C: tCursor;
   Start, P: SizeInt;
   Seg: string;
 begin
@@ -1038,7 +1017,7 @@ begin
     end;
 end;
 
-procedure tDocument.RawDelete(const At: TCursor; const S: string);
+procedure tDocument.RawDelete(const At: tCursor; const S: string);
 begin
   DeleteRange(At, CursorAfter(At, S));
 end;
@@ -1131,7 +1110,7 @@ end;
 
 { Typing and deleting one character at a time should not make one undo step
   per keystroke.  Try to fold the edit into the newest record. }
-function tDocument.TryMerge(Kind: tEditKind; const At: TCursor;
+function tDocument.TryMerge(Kind: tEditKind; const At: tCursor;
   const S: string): Boolean;
 var
   PE: pEdit;
@@ -1151,45 +1130,43 @@ begin
   end;
 
   case Kind of
-    ekInsert:
-      begin
-        { Must continue exactly where the last insert stopped. }
-        if (At.Paragraph <> PE^.After.Paragraph) or
-           (At.Position <> PE^.After.Position) then Exit;
-        if FGroupDepth = 0 then begin
-          { A typed run ends at Enter and after each space, so undo goes
-            word by word. }
-          if S[1] = #13 then Exit;
-          Last := PE^.Text[Length(PE^.Text)];
-          if (Last = #13) or (Last = ' ') then Exit;
-        end;
-        PE^.Text := PE^.Text + S;
-        PE^.After := CursorAfter(PE^.After, S);
+    ekInsert: begin
+      { Must continue exactly where the last insert stopped. }
+      if (At.Paragraph <> PE^.After.Paragraph) or
+         (At.Position <> PE^.After.Position) then Exit;
+      if FGroupDepth = 0 then begin
+        { A typed run ends at Enter and after each space, so undo goes
+          word by word. }
+        if S[1] = #13 then Exit;
+        Last := PE^.Text[Length(PE^.Text)];
+        if (Last = #13) or (Last = ' ') then Exit;
       end;
+      PE^.Text := PE^.Text + S;
+      PE^.After := CursorAfter(PE^.After, S);
+    end;
 
-    ekDelete:
-      begin
-        if FGroupDepth > 0 then Exit;
-        if (S[1] = #13) or (PE^.Text[1] = #13) then Exit;
-        if At.Paragraph <> PE^.At.Paragraph then Exit;
-        if At.Position + 1 = PE^.At.Position then begin
-          { Backspacing: the new character lies just before the run. }
-          PE^.Text := S + PE^.Text;
-          PE^.At := At;
-          PE^.After := At;
-        end else if At.Position = PE^.At.Position then
-          { Delete key: the next character slid into the same place. }
-          PE^.Text := PE^.Text + S
-        else
-          Exit;
-      end;
+    ekDelete: begin
+      if FGroupDepth > 0 then Exit;
+      if (S[1] = #13) or (PE^.Text[1] = #13) then Exit;
+      if At.Paragraph <> PE^.At.Paragraph then Exit;
+      if At.Position + 1 = PE^.At.Position then begin
+        { Backspacing: the new character lies just before the run. }
+        PE^.Text := S + PE^.Text;
+        PE^.At := At;
+        PE^.After := At;
+      end else if At.Position = PE^.At.Position then
+        { Delete key: the next character slid into the same place. }
+        PE^.Text := PE^.Text + S
+      else
+        Exit;
+    end;
   end;
 
   Inc(FBytes, Length(S));
   Result := True;
 end;
 
-procedure tDocument.RecordEdit(Kind: tEditKind; const At: TCursor;
+procedure tDocument.RecordEdit(Kind: tEditKind; const At: tCursor;
   const S: string);
 var
   I, Slot, G: SizeInt;
@@ -1241,7 +1218,7 @@ begin
   TrimBytes;
 end;
 
-function tDocument.Undo(var Cursor: TCursor): Boolean;
+function tDocument.Undo(var Cursor: tCursor): Boolean;
 var
   Slot, G: SizeInt;
 begin
@@ -1272,7 +1249,7 @@ begin
   FDirty := (FHead <> FSavePoint);
 end;
 
-function tDocument.Redo(var Cursor: TCursor): Boolean;
+function tDocument.Redo(var Cursor: tCursor): Boolean;
 var
   Slot, G: SizeInt;
 begin

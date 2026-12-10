@@ -12,11 +12,9 @@ type
   private
     FStart          : tCursor; // Start position of this screen line
     FText           : string; // The actual contents of the line
-    FParagraphBreak : boolean; // Marks a line that is just a paragraph break
   public
     property  Start            : tCursor read FStart;
     property  Text             : string read FText write FText;
-    property  IsParagraphBreak : boolean read FParagraphBreak write FParagraphBreak;
     procedure SetStart         (aParagraph, aPosition : SizeInt);
     function  Relative         (Cursor: tCursor): integer;
   end;
@@ -180,7 +178,6 @@ begin
     end;
 
     FLines [LineIndex].Text := copy (PFrag, 1, BreakAt);
-    FLines [LineIndex].IsParagraphBreak := FALSE;
     Delete (PFrag, 1, BreakAt);
     cPos := cPos + BreakAt;
 
@@ -195,15 +192,6 @@ begin
           PFrag := Para.TextWithCR
         else
           PFrag := '';
-      end;
-      
-      inc (LineIndex);
-      if (LineIndex >= FLineCount) then
-        AddLine;
-      with (FLines [LineIndex]) do begin
-        SetStart (cPar, 0);
-        Text := '';
-        IsParagraphBreak := TRUE;
       end;
     end;
 
