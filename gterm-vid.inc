@@ -38,6 +38,27 @@ begin
   end;
 end;
 
+procedure PutString (X, Y : integer; s : string; Theme : tThemeEntry);
+var
+  X1,
+  YPos : integer;
+  index : integer;
+  Highlight : boolean = FALSE;
+  Attribute : cardinal;
+  c : byte;
+begin
+  YPos := Y * ScreenWidth;
+  X1 := X;
+  for index := 0 to (length (s) - 1) do begin    
+    c := ord (s [index + 1]);
+    if (c in [32..126]) then begin
+      Attribute := Theme.TextAttr + c;
+      VideoBuf^[YPos + X1] := Attribute;
+      inc (X1)
+    end;
+  end;
+end;
+
 function DrawBox(const Box : tRect) : boolean;
 var
   Left,
@@ -104,6 +125,7 @@ begin
   DrawBox := true;
 end;
 
+(*
 function SelectionBox(const Items: array of string; const Box: tRect; var Index: SizeInt): Boolean;
 var
   YStart    : integer;
@@ -183,6 +205,94 @@ begin
       end;
   until Done;
 end;
+*)
+
+function SelectionBox(const Items: array of string; const Box: tRect; var Index: SizeInt): Boolean;
+var
+  YStart    : integer;
+  Row       : SizeInt;
+  ItemIndex : SizeInt;
+  ViewPort  : SizeInt;
+  Visible   : SizeInt;
+  RowWidth  : SizeInt;
+  K         : tKeyEvent;
+  C         : char;
+  Done      : Boolean;
+  s         : string;
+begin
+  YStart := min (Box.A.Y, Box.B.Y) + 1;
+  if (Box.B.Y - Box.A.Y + 1 < 7) then
+    raise ERangeError.Create('SelectionBox requires at least 7 rows');
+
+  Visible := (Box.B.Y - Box.A.Y + 1) - 1;
+  ViewPort := 0;
+  RowWidth := (Box.B.X - Box.A.X);
+  
+  repeat
+    for Row := 0 to Visible - 1 do begin
+      ItemIndex := ViewPort + Row;
+      if ItemIndex >= Length(Items) then
+        Break;
+      s := ' ' + copy (Items[ItemIndex], 1, RowWidth);
+      while (length (s) <= RowWidth) do
+        s := s + ' ';      
+      if (Index = ViewPort + Row) then
+        PutString(Box.A.X, YStart + Row - 1, s, Status)
+      else
+        PutString(Box.A.X, YStart + Row - 1, s);
+    end;
+{
+    for Row := 0 to RowWidth do
+      PutChar (Box.A.X + Row, Box.B.Y - 2, MenuHighlight.TextAttr + 45);
+}
+    s := 'Enter = Select, Esc = Cancel';
+    while (length (s) <= RowWidth) do
+      s := s + ' ';         
+    PutString (Box.A.X, Box.B.Y, s, Status);
+//    PutChar (Box.A.X + 1, YStart + Index - ViewPort, Normal.TextAttr + 62);
+    SetCursorPos (Box.A.X, YStart + Index - ViewPort - 1);
+    UpdateScreen(FALSE);
+  
+    K := GetKeyEvent;
+    K := TranslateKeyEvent(K);
+    C := GetKeyEventChar(K);
+
+    if (C = #13) then begin
+      Result := TRUE;
+      Done := TRUE;
+    end else if (C = #27) then begin
+      Result := FALSE;
+      Done := TRUE;
+    end else
+      case GetKeyEventCode(K) of
+        kbdUp:
+          if (Index > 0) then begin
+            Dec(Index);
+            if (Index < ViewPort) then
+              ViewPort := Index;
+          end;
+        kbdDown:
+          if (Index < Length(Items) - 1) then begin
+            Inc(Index);
+            if (Index >= ViewPort + Visible) then
+              ViewPort := Index - Visible + 1;
+          end;
+        kbdPgUp:
+          if (Index > 0) then begin
+            Index := max (0, Index - Visible);
+            if (Index < ViewPort) then
+              ViewPort := Index;
+          end;
+        kbdPgDn:
+          if (Index < Length(Items) - 1) then begin
+            Index := min (Length (Items) - 1, Index + Visible);
+            if (Index >= ViewPort + Visible) then
+              ViewPort := Index - Visible + 1;
+          end;
+      end;
+  until Done;
+end;
+
 
 procedure ClrScr;
 var
